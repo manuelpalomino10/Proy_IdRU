@@ -1,0 +1,70 @@
+version: '3.8'
+
+services:
+  db:
+    image: mariadb:10.11
+    restart: unless-stopped
+    command: --transaction-isolation=READ-COMMITTED --binlog-format=ROW
+    volumes:
+      - db:/var/lib/mysql
+    environment:
+      - MYSQL_ROOT_PASSWORD=RootPass2026!
+      - MYSQL_PASSWORD=NextcloudPass2026!
+      - MYSQL_DATABASE=nextcloud
+      - MYSQL_USER=nextcloud
+
+  redis:
+    image: redis:alpine
+    restart: unless-stopped
+
+  nextcloud:
+    image: nextcloud:stable
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    volumes:
+      - nextcloud:/var/www/html
+    environment:
+      - REDIS_HOST=redis
+      - MYSQL_HOST=db
+      - MYSQL_USER=nextcloud
+      - MYSQL_PASSWORD=NextcloudPass2026!
+      - MYSQL_DATABASE=nextcloud
+      - NEXTCLOUD_ADMIN_USER=admin
+      - NEXTCLOUD_ADMIN_PASSWORD=AdminPass2026!
+      - TRUSTED_DOMAINS=localhost 127.0.0.1 ::1
+    depends_on:
+      - db
+      - redis
+
+  collabora:
+    image: collabora/code:latest
+    restart: unless-stopped
+    environment:
+      - domain=nextcloud\\.local
+      - username=admin
+      - password=AdminPass2026!
+    ports:
+      - "9980:9980"
+
+  # === IA (Ollama) - Reto Optativo ===
+  ollama:
+    image: ollama/ollama
+    restart: unless-stopped
+    volumes:
+      - ollama:/root/.ollama
+    ports:
+      - "11434:11434"
+    # Descomenta la siguiente línea si tienes GPU NVIDIA:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+
+volumes:
+  db:
+  nextcloud:
+  ollama:
