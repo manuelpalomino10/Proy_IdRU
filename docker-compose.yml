@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   db:
     image: mariadb:10.11
@@ -12,10 +10,14 @@ services:
       - MYSQL_PASSWORD=NextcloudPass2026!
       - MYSQL_DATABASE=nextcloud
       - MYSQL_USER=nextcloud
+    networks:
+      - unired
 
   redis:
     image: redis:alpine
     restart: unless-stopped
+    networks:
+      - unired
 
   nextcloud:
     image: nextcloud:stable
@@ -32,22 +34,45 @@ services:
       - MYSQL_DATABASE=nextcloud
       - NEXTCLOUD_ADMIN_USER=admin
       - NEXTCLOUD_ADMIN_PASSWORD=AdminPass2026!
-      - TRUSTED_DOMAINS=localhost 127.0.0.1 ::1
+      - NEXTCLOUD_TRUSTED_DOMAINS=localhost 127.0.0.1 ::1
+      - OVERWRITEPROTOCOL=http
     depends_on:
       - db
       - redis
+    networks:
+      unired:
+        aliases:
+          - nextcloud
+          - localhost
 
   collabora:
     image: collabora/code:latest
     restart: unless-stopped
     environment:
-      - domain=nextcloud\\.local
+      - domain=localhost
+      - server_name=localhost:9980
       - username=admin
       - password=AdminPass2026!
+      - extra_params=--o:ssl.enable=false --o:ssl.termination=false
+    volumes:
+      - ./coolwsd.xml:/etc/coolwsd/coolwsd.xml:ro
     ports:
       - "9980:9980"
+    cap_add:
+      - MKNOD
+    networks:
+      - unired
+    depends_on:
+      - nextcloud
 
-  # === IA (Ollama) - Reto Optativo ===
+  coturn:
+    image: coturn/coturn:latest
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro
+    command: -c /etc/coturn/turnserver.conf
+
   ollama:
     image: ollama/ollama
     restart: unless-stopped
@@ -55,14 +80,19 @@ services:
       - ollama:/root/.ollama
     ports:
       - "11434:11434"
-    # Descomenta la siguiente línea si tienes GPU NVIDIA:
-    # deploy:
-    #   resources:
-    #     reservations:
-    #       devices:
-    #         - driver: nvidia
-    #           count: 1
-    #           capabilities: [gpu]
+    networks:
+      - unired
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+networks:
+  unired:
+    driver: bridge
 
 volumes:
   db:
